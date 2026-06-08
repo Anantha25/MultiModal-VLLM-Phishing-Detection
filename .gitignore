@@ -1,0 +1,21 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# IDE files
+.vscode/
+.idea/
+
+# Large Datasets & Zip Archives (BLOCKS EVERYTHING)
+1.1 data/
+Extra data/
+*.zip
+
+# Temporary Output Files & Heatmaps
+1.11 outputs/
+
+# Model Weights (Allowing your 84MB LoRA, blocking huge bases)
+*.safetensors
+!1.4 models/MultiModal_SmolVLM_LoRA/*.safetensors
