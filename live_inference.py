@@ -1,7 +1,7 @@
 """
 live_inference.py - Single Sample Demo Scanner
 Runs the VLLM Audit and Grad-CAM on a user-provided screenshot and/or URL.
-Includes a strict timeout safety net for Grad-CAM generation.
+Includes a strict timeout safety net for Grad-CAM generation, with an option to disable it.
 """
 import argparse
 import json
@@ -52,7 +52,7 @@ def generate_heatmap_process(image_path, model_path, output_path):
     except Exception as e:
         print(f"Error in heatmap process: {e}")
 
-def run_live_scan(url: str, image_path: str, skip_heatmap: bool):
+def run_live_scan(url: str, image_path: str, skip_heatmap: bool, disable_timeout: bool):
     print(f"🚀 Starting Live Scan...", flush=True)
     
     target_url = url.strip() if url.strip() else "[No URL Provided]"
@@ -115,9 +115,12 @@ def run_live_scan(url: str, image_path: str, skip_heatmap: bool):
     # Default timeout status
     heatmap_timeout = False
 
-    # 5. Generate Grad-CAM Heatmap (WITH TIMEOUT SAFETY NET)
+    # 5. Generate Grad-CAM Heatmap (WITH OPTIONAL TIMEOUT)
     if not skip_heatmap and has_real_image:
-        print("🎨 Generating Interpretability Heatmap (Safety Timeout: 90s)...", flush=True)
+        if disable_timeout:
+            print("🎨 Generating Interpretability Heatmap (Timeout DISABLED - Waiting indefinitely)...", flush=True)
+        else:
+            print("🎨 Generating Interpretability Heatmap (Safety Timeout: 90s)...", flush=True)
         
         # Save a temporary high-res version for the sub-process to read
         temp_raw_path = str(output_dir / "temp_raw_image.png")
@@ -132,8 +135,11 @@ def run_live_scan(url: str, image_path: str, skip_heatmap: bool):
         p = multiprocessing.Process(target=generate_heatmap_process, args=(temp_raw_path, lora_path, heatmap_path))
         p.start()
         
-        # Wait for a maximum of 90 seconds
-        p.join(90)
+        # 🔥 THE NEW TIMEOUT LOGIC 🔥
+        if disable_timeout:
+            p.join()  # Waits forever
+        else:
+            p.join(90) # Waits for a maximum of 90 seconds
         
         if p.is_alive():
             print("⚠️ Heatmap generation timed out! Terminating process to protect system resources.", flush=True)
@@ -169,7 +175,7 @@ def run_live_scan(url: str, image_path: str, skip_heatmap: bool):
         "raw_output": full_text, 
         "has_image": has_real_image,
         "is_phishing": is_phishing,
-        "heatmap_timeout": heatmap_timeout # 🔥 Pass the timeout status to the UI
+        "heatmap_timeout": heatmap_timeout
     }
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report_data, f, indent=4)
@@ -184,7 +190,12 @@ if __name__ == "__main__":
     parser.add_argument("--url", type=str, default="")
     parser.add_argument("--image", type=str, default="")
     parser.add_argument("--skip_heatmap", action="store_true", help="Bypass the Grad-CAM visualization phase.")
+    
+    # 🔥 NEW FLAG: Disable the 90-second timeout
+    parser.add_argument("--disable_timeout", action="store_true", help="Allow Grad-CAM to run indefinitely without timing out.")
     args = parser.parse_args()
     
     config.init_project_structure()
-    run_live_scan(args.url, args.image, args.skip_heatmap)
+    
+    # Pass the new flag to the main function
+    run_live_scan(args.url, args.image, args.skip_heatmap, args.disable_timeout)

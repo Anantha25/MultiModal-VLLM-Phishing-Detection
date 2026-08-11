@@ -245,6 +245,13 @@ with tab3:
         disabled=not image_uploaded,    
         help="You must upload a screenshot to enable visual heatmap generation." if not image_uploaded else ""
     )
+
+    # 🔥 NEW: Checkbox to disable the timeout
+    disable_timeout = st.checkbox(
+        "⏳ Disable 90s Timeout (Let heatmap render for as long as it takes)", 
+        value=False,
+        disabled=not generate_heatmap # Grays out if heatmap generation is already disabled
+    )
     
     if st.button("🚀 Run Live Scan", type="primary", use_container_width=True):
         if live_url or live_img:
@@ -259,6 +266,8 @@ with tab3:
                 cmd = [sys.executable, "live_inference.py", "--url", live_url, "--image", temp_img_path]
                 if not generate_heatmap:
                     cmd.append("--skip_heatmap")
+                if disable_timeout:
+                    cmd.append("--disable_timeout")
                 
                 # UTF-8 encoding specifically applied to Tab 3 Live Scan
                 process = subprocess.Popen(
